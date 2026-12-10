@@ -1,3 +1,4 @@
+import './register-pwa.js'
 import './style.css'
 import { createCharts } from './charts.js'
 import { getCategoriesByType, loadCategories } from './categories.js'
