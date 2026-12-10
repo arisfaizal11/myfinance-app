@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>MyFinance</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true"><span class="wallet"></span></span>
+          MyFinance
+        </div>
+        <div class="period" role="group" aria-label="Periode dashboard">
+          <select id="month" aria-label="Bulan"></select>
+          <select id="year" aria-label="Tahun"></select>
+        </div>
+      </div>
+    </header>
+
+    <main class="container dashboard">
+      <div class="intro">
+        <h1>Dashboard</h1>
+        <p>Pantau pemasukan, pengeluaran, dan saldo keuangan Anda.</p>
+      </div>
+
+      <p id="storage-status" class="muted" role="status" hidden>Transaksi tersimpan tidak dapat dibaca. Penyimpanan dijeda untuk melindungi data di browser.</p>
+      <p id="category-status" class="muted" role="status" hidden></p>
+
+      <section class="summary" aria-label="Ringkasan keuangan">
+        <article class="card balance">
+          <span class="metric-icon" aria-hidden="true"><span class="wallet"></span></span>
+          <h2>Total saldo</h2>
+          <strong id="balance"></strong>
+        </article>
+        <article class="card">
+          <span class="metric-icon income-icon" aria-hidden="true">↙</span>
+          <h2>Pemasukan</h2>
+          <strong id="income"></strong>
+        </article>
+        <article class="card">
+          <span class="metric-icon expense-icon" aria-hidden="true">↗</span>
+          <h2>Pengeluaran</h2>
+          <strong id="expense"></strong>
+        </article>
+      </section>
+
+      <section class="charts" aria-label="Grafik keuangan">
+        <article class="card">
+          <h2>Arus keuangan bulanan</h2>
+          <p class="muted">Pemasukan dan pengeluaran selama enam bulan</p>
+          <div class="chart-area"><canvas id="cash-flow" role="img" aria-label="Grafik pemasukan dan pengeluaran selama enam bulan"></canvas></div>
+        </article>
+        <article class="card">
+          <h2>Kategori pengeluaran</h2>
+          <p class="muted">Rincian pengeluaran pada periode terpilih</p>
+          <div class="chart-area breakdown">
+            <canvas id="expense-chart" role="img" aria-label="Grafik kategori pengeluaran"></canvas>
+            <p id="no-expenses" class="muted" hidden>Belum ada pengeluaran pada periode ini.</p>
+          </div>
+        </article>
+      </section>
+
+      <section class="card transactions" aria-labelledby="history-title">
+        <div class="toolbar">
+          <h2 id="history-title">Riwayat transaksi</h2>
+          <div class="filters">
+            <input id="search" type="search" placeholder="Cari transaksi…" aria-label="Cari transaksi">
+            <select id="category-filter" aria-label="Filter kategori">
+              <option value="">Semua kategori</option>
+            </select>
+            <button class="primary" id="add" type="button"><span aria-hidden="true">＋</span> Tambah transaksi</button>
+          </div>
+        </div>
+        <template id="edit-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/>
+          </svg>
+        </template>
+        <template id="delete-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 3v7m4-7v7"/>
+          </svg>
+        </template>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="history-title">
+          <table role="table">
+            <thead role="rowgroup">
+              <tr role="row"><th role="columnheader" scope="col">Tanggal</th><th role="columnheader" scope="col">Nama transaksi</th><th role="columnheader" scope="col">Kategori</th><th role="columnheader" scope="col" class="amount">Nominal</th><th role="columnheader" scope="col">Aksi</th></tr>
+            </thead>
+            <tbody id="transaction-list" role="rowgroup"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="transaction-dialog" aria-labelledby="dialog-title">
+      <form id="transaction-form" method="dialog" novalidate>
+        <div class="dialog-heading">
+          <h2 id="dialog-title">Tambah transaksi</h2>
+          <button class="icon-button" type="button" id="close-dialog" aria-label="Tutup modal">×</button>
+        </div>
+        <div class="form-fields">
+          <label class="full-width">Nama transaksi<input name="transactionName" required autofocus placeholder="Contoh: Belanja bulanan"></label>
+          <label>Jenis transaksi
+            <select name="type" required>
+              <option value="">Pilih jenis transaksi</option>
+              <option value="expense">Pengeluaran</option>
+              <option value="income">Pemasukan</option>
+            </select>
+          </label>
+          <label>Kategori<select name="category" required></select></label>
+          <label>Nominal (Rp)<input name="amount" type="number" min="1" step="1" required placeholder="0"></label>
+          <label>Tanggal<input name="date" type="date" min="0001-01-01" max="9999-12-31" required></label>
+        </div>
+        <p class="muted" id="transaction-validation" aria-live="polite"></p>
+        <div class="dialog-actions">
+          <button type="button" id="cancel-transaction">Batal</button>
+          <button class="primary" type="submit">Simpan</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

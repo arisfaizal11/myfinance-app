@@ -1,0 +1,4 @@
+{
+  "income": ["Gaji", "Bonus", "Freelance", "Investasi", "Hadiah", "Lainnya"],
+  "expense": ["Makanan", "Transportasi", "Belanja", "Tagihan", "Hunian", "Pendidikan", "Kesehatan", "Hiburan", "Lainnya"]
+}
