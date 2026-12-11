@@ -1,5 +1,6 @@
 import './register-pwa.js'
 import './style.css'
+import { renderFinancialInsights, createCategoryIcon, showToast } from './dashboard-ui.js'
 import { createCharts } from './charts.js'
 import { getCategoriesByType, loadCategories } from './categories.js'
 import { hasStorageLoadFailed } from './storage.js'
@@ -19,7 +20,12 @@ const fields = form.elements
 const validationMessage = byId('transaction-validation')
 const fieldNames = ['transactionName', 'type', 'category', 'amount', 'date']
 const touchedFields = new Set()
+const deleteDialog = byId('delete-dialog')
 let editingId = null
+let pendingDelete = null
+let balanceHidden = false
+let currentBalance = 0n
+let totalTransactions = 0
 const money = new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
 })
@@ -28,13 +34,14 @@ const monthFormat = new Intl.DateTimeFormat('id-ID', { month: 'long', timeZone: 
 const shortMonth = new Intl.DateTimeFormat('id-ID', { month: 'short', year: '2-digit', timeZone: 'UTC' })
 const editIcon = byId('edit-icon')
 const deleteIcon = byId('delete-icon')
-const today = new Date()
-const currentPeriod = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0')
+function localDate(date = new Date()) {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((value, index) => String(value).padStart(index === 0 ? 4 : 2, '0')).join('-')
+}
+
+const currentPeriod = localDate().slice(0, 7)
 const initialTransactions = getTransactions()
-const defaultPeriod = initialTransactions.reduce(
-  (latest, { date }) => (date.slice(0, 7) > latest ? date.slice(0, 7) : latest),
-  '',
-) || currentPeriod
+const formatDigits = new Intl.NumberFormat('id-ID')
 const storageError = 'Perubahan tidak dapat disimpan di browser. Muat ulang halaman dan periksa penyimpanan browser sebelum mencoba lagi.'
 const updateCharts = createCharts(byId('cash-flow'), byId('expense-chart'), byId('no-expenses'), money.format)
 
@@ -42,15 +49,17 @@ let periodTransactions = []
 let categoriesByType = getCategoriesByType(initialTransactions)
 
 for (let index = 0; index < 12; index += 1) {
-  const label = monthFormat.format(Date.UTC(2026, index, 1))
+  const label = monthFormat.format(Date.UTC(new Date().getFullYear(), index, 1))
   month.add(new Option(label, String(index + 1).padStart(2, '0')))
 }
 
-populateYears(initialTransactions, defaultPeriod.slice(0, 4))
-month.value = defaultPeriod.slice(5)
+populateYears(initialTransactions, currentPeriod.slice(0, 4))
+month.value = currentPeriod.slice(5)
 
 function populateYears(transactions, selectedYear) {
-  const availableYears = new Set([currentPeriod.slice(0, 4), selectedYear])
+  const currentYear = new Date().getFullYear()
+  const availableYears = new Set([String(currentYear), selectedYear])
+  for (let value = 2026; value <= currentYear + 5; value += 1) availableYears.add(String(value))
   for (const { date } of transactions) availableYears.add(date.slice(0, 4))
 
   year.replaceChildren()
@@ -79,6 +88,10 @@ function renderTable() {
   })
 
   list.replaceChildren()
+  const noHistory = totalTransactions === 0 && !hasStorageLoadFailed() && !query && !categoryFilter.value
+  byId('empty-history').hidden = !noHistory
+  byId('history-table').hidden = noHistory
+  if (noHistory) return
   if (visibleTransactions.length === 0) {
     const row = list.insertRow()
     row.setAttribute('role', 'row')
@@ -86,14 +99,23 @@ function renderTable() {
     cell.setAttribute('role', 'cell')
     cell.colSpan = 5
     cell.className = 'empty'
-    cell.textContent = 'Tidak ada transaksi yang ditemukan.'
+    cell.textContent = query || categoryFilter.value
+      ? 'Tidak ada transaksi yang sesuai dengan pencarian atau filter.'
+      : 'Belum ada transaksi pada periode ini.'
     return
   }
 
   for (const transaction of visibleTransactions) {
     const row = list.insertRow()
     row.insertCell().textContent = dateFormat.format(new Date(transaction.date))
-    row.insertCell().textContent = transaction.name
+    const nameCell = row.insertCell()
+    const identity = document.createElement('span')
+    identity.className = 'transaction-identity'
+    const name = document.createElement('span')
+    name.textContent = transaction.name
+    identity.append(createCategoryIcon(transaction.category), name)
+    nameCell.append(identity)
+    row.dataset.transactionId = transaction.id
 
     const category = document.createElement('span')
     category.className = 'category'
@@ -120,12 +142,10 @@ function renderTable() {
     remove.setAttribute('aria-label', 'Hapus ' + transaction.name)
     remove.append(deleteIcon.content.cloneNode(true))
     remove.addEventListener('click', () => {
-      if (!window.confirm('Hapus transaksi “' + transaction.name + '”?')) return
-      if (!deleteTransaction(transaction.id)) {
-        window.alert(storageError)
-        return
-      }
-      renderDashboard()
+      pendingDelete = transaction.id
+      byId('delete-name').textContent = transaction.name
+      deleteDialog.returnValue = 'cancel'
+      deleteDialog.showModal()
     })
     actions.append(edit, remove)
     row.setAttribute('role', 'row')
@@ -135,6 +155,7 @@ function renderTable() {
 
 function renderDashboard() {
   const transactions = getTransactions()
+  totalTransactions = transactions.length
   populateYears(transactions, year.value)
   refreshCategories(transactions)
   const monthlyTotals = Array.from({ length: 6 }, (_, index) => {
@@ -151,7 +172,9 @@ function renderDashboard() {
   const { entries, income, expense } = monthlyTotals.at(-1)
   periodTransactions = entries.sort((first, second) => second.date.localeCompare(first.date))
 
-  byId('balance').textContent = money.format(income - expense)
+  currentBalance = income - expense
+  renderBalance()
+  renderFinancialInsights(income, expense, periodTransactions, money.format)
   byId('income').textContent = money.format(income)
   byId('expense').textContent = money.format(expense)
   updateCharts(monthlyTotals, periodTransactions, expense)
@@ -171,25 +194,30 @@ function readForm() {
     name: fields.transactionName.value.trim(),
     type: fields.type.value,
     category: fields.category.value,
-    amount: fields.amount.valueAsNumber,
+    amount: /^\d+(\.\d{3})*$/.test(fields.amount.value)
+      ? Number(fields.amount.value.replaceAll('.', ''))
+      : NaN,
     date: fields.date.value,
   }
 }
 
 function showValidation(errors) {
-  const messages = []
   for (const name of fieldNames) {
-    const hasError = touchedFields.has(name) && Boolean(errors[name])
-    if (hasError) {
-      fields[name].setAttribute('aria-invalid', 'true')
-      fields[name].setAttribute('aria-describedby', validationMessage.id)
-      messages.push(errors[name])
-    } else {
-      fields[name].removeAttribute('aria-invalid')
-      fields[name].removeAttribute('aria-describedby')
+    const message = byId('error-' + name)
+    const error = touchedFields.has(name) ? errors[name] : ''
+    message.textContent = error || ''
+    message.hidden = !error
+    const inputs = name === 'type' ? fields.type : [fields[name]]
+    for (const input of inputs) {
+      if (error) {
+        input.setAttribute('aria-invalid', 'true')
+        input.setAttribute('aria-describedby', message.id)
+      } else {
+        input.removeAttribute('aria-invalid')
+        input.removeAttribute('aria-describedby')
+      }
     }
   }
-  validationMessage.textContent = messages.join(' ')
 }
 
 function openDialog(transaction) {
@@ -197,13 +225,74 @@ function openDialog(transaction) {
   editingId = transaction?.id ?? null
   touchedFields.clear()
   showValidation({})
+  validationMessage.textContent = ''
   byId('dialog-title').textContent = transaction ? 'Edit transaksi' : 'Tambah transaksi'
   fields.transactionName.value = transaction?.name ?? ''
   fields.type.value = transaction?.type ?? 'expense'
   populateFormCategories(transaction?.category)
-  fields.amount.value = transaction?.amount ?? ''
-  fields.date.value = transaction?.date ?? (year.value + '-' + month.value + '-01')
+  fields.amount.value = transaction ? formatDigits.format(transaction.amount) : ''
+  fields.date.value = transaction?.date ?? localDate()
   dialog.showModal()
+}
+
+function renderBalance() {
+  byId('balance').textContent = balanceHidden ? '••••••' : money.format(currentBalance)
+  const button = byId('toggle-balance')
+  button.classList.toggle('is-hidden', balanceHidden)
+  button.setAttribute('aria-label', balanceHidden ? 'Tampilkan saldo' : 'Sembunyikan saldo')
+}
+
+function focusHistory(transactionId) {
+  const row = [...list.rows].find((item) => item.dataset.transactionId === String(transactionId))
+  if (row) row.querySelector('button').focus()
+  else (byId('add').getClientRects().length ? byId('add') : byId('add-mobile')).focus()
+}
+
+function updateAmountFormatting(input) {
+  if (!/^[\d.]+$/.test(input.value)) return
+  const digits = input.value.replaceAll('.', '')
+  if (!digits) return
+  const digitsToRight = input.value.slice(input.selectionEnd).replaceAll('.', '').length
+  const formatted = formatDigits.format(BigInt(digits))
+  if (input.value === formatted) return
+  input.value = formatted
+  let end = formatted.length
+  for (let remaining = digitsToRight; end > 0 && remaining > 0;) {
+    end -= 1
+    if (formatted[end] !== '.') remaining -= 1
+  }
+  input.setSelectionRange(end, end)
+}
+
+byId('toggle-balance').addEventListener('click', () => {
+  balanceHidden = !balanceHidden
+  renderBalance()
+})
+byId('current-period').addEventListener('click', () => {
+  const now = localDate()
+  populateYears(getTransactions(), now.slice(0, 4))
+  month.value = now.slice(5, 7)
+  renderDashboard()
+})
+
+deleteDialog.addEventListener('close', () => {
+  const id = pendingDelete
+  pendingDelete = null
+  if (deleteDialog.returnValue !== 'delete' || id === null) return
+  if (!deleteTransaction(id)) {
+    showToast(storageError, 'error')
+    return
+  }
+  renderDashboard()
+  focusHistory(id)
+  showToast('Transaksi berhasil dihapus.')
+})
+
+for (const button of form.querySelectorAll('.quick-amounts button')) {
+  button.addEventListener('click', () => {
+    fields.amount.value = button.value
+    fields.amount.dispatchEvent(new Event('input', { bubbles: true }))
+  })
 }
 
 month.addEventListener('change', renderDashboard)
@@ -213,6 +302,8 @@ categoryFilter.addEventListener('change', renderTable)
 form.addEventListener('input', (event) => {
   const { name } = event.target
   if (!fieldNames.includes(name)) return
+  validationMessage.textContent = ''
+  if (name === 'amount') updateAmountFormatting(fields.amount)
   if (name === 'type') {
     populateFormCategories()
     touchedFields.delete('category')
@@ -230,18 +321,24 @@ form.addEventListener('submit', (event) => {
   if (firstInvalid) {
     for (const name of fieldNames) touchedFields.add(name)
     showValidation(errors)
-    fields[firstInvalid].focus()
+    const target = firstInvalid === 'type' ? fields.type[0] : fields[firstInvalid]
+    target.focus()
     return
   }
 
   if (!saveTransaction(transaction, editingId)) {
     validationMessage.textContent = storageError
+    showToast(storageError, 'error', dialog)
     return
   }
   dialog.close()
   renderDashboard()
+  focusHistory(editingId)
+  showToast(editingId === null ? 'Transaksi berhasil ditambahkan.' : 'Transaksi berhasil diedit.')
 })
-byId('add').addEventListener('click', () => openDialog())
+for (const id of ['add', 'add-mobile', 'add-first']) {
+  byId(id).addEventListener('click', () => openDialog())
+}
 byId('close-dialog').addEventListener('click', () => dialog.close())
 byId('cancel-transaction').addEventListener('click', () => dialog.close())
 
@@ -250,6 +347,7 @@ async function initializeCategories() {
   if (!loaded) {
     categoryStatus.textContent = 'Daftar kategori gagal dimuat. Kategori dari transaksi tersimpan tetap tersedia. Muat ulang halaman untuk mencoba lagi.'
     categoryStatus.hidden = false
+    showToast('Daftar kategori gagal dimuat.', 'error', dialog.open ? dialog : undefined)
   }
 
   refreshCategories(getTransactions())
@@ -261,5 +359,6 @@ async function initializeCategories() {
 }
 
 storageStatus.hidden = !hasStorageLoadFailed()
+if (!storageStatus.hidden) showToast(storageStatus.textContent, 'error')
 renderDashboard()
 initializeCategories()

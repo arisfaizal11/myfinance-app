@@ -8,7 +8,7 @@ export default defineConfig({
     name: 'myfinance-offline',
     apply: 'build',
     async writeBundle({ dir }, bundle) {
-      const publicFiles = ['categories.json', 'manifest.json']
+      const publicFiles = ['categories.json', 'manifest.json', 'finance-banner.jpg', 'favicon.svg']
       const icons = await readdir(resolve(dir, 'icons'))
       const files = [...new Set([
         ...Object.keys(bundle),

@@ -9,13 +9,13 @@ Chart.register(
 )
 
 const categoryColors = {
-  Hunian: '#205E46',
-  Makanan: '#70A993',
+  Hunian: '#5145F5',
+  Makanan: '#748CEF',
   Transportasi: '#E6A456',
   Tagihan: '#9B83C7',
   Belanja: '#5C91BF',
   Pendidikan: '#B36D57',
-  Kesehatan: '#4D9A9A',
+  Kesehatan: '#4386C4',
   Hiburan: '#C16C9A',
   Lainnya: '#64748B',
 }
@@ -23,7 +23,7 @@ const compactNumber = new Intl.NumberFormat('id-ID', { notation: 'compact' })
 
 export function createCharts(cashCanvas, expenseCanvas, emptyMessage, formatMoney) {
   Chart.defaults.font.family = 'Poppins, system-ui, sans-serif'
-  Chart.defaults.color = '#57655e'
+  Chart.defaults.color = '#64748B'
 
   const legend = {
     position: 'bottom',
@@ -39,7 +39,7 @@ export function createCharts(cashCanvas, expenseCanvas, emptyMessage, formatMone
     data: {
       labels: [],
       datasets: [
-        { label: 'Pemasukan', data: [], backgroundColor: '#22C55E', borderRadius: 5 },
+        { label: 'Pemasukan', data: [], backgroundColor: '#16A34A', borderRadius: 5 },
         { label: 'Pengeluaran', data: [], backgroundColor: '#EF4444', borderRadius: 5 },
       ],
     },
@@ -52,7 +52,7 @@ export function createCharts(cashCanvas, expenseCanvas, emptyMessage, formatMone
           beginAtZero: true,
           suggestedMax: 100000,
           border: { display: false },
-          grid: { color: '#edf1ee' },
+          grid: { color: '#EDF0F8' },
           ticks: { maxTicksLimit: 5, callback: (value) => compactNumber.format(value) },
         },
       },
@@ -85,10 +85,10 @@ export function createCharts(cashCanvas, expenseCanvas, emptyMessage, formatMone
       ctx.textBaseline = 'middle'
       const maxWidth = innerRadius * 1.7
       ctx.font = '11px Poppins, system-ui, sans-serif'
-      ctx.fillStyle = '#57655e'
+      ctx.fillStyle = '#64748B'
       ctx.fillText('Total pengeluaran', x, y - 9, maxWidth)
       ctx.font = '600 15px Poppins, system-ui, sans-serif'
-      ctx.fillStyle = '#182821'
+      ctx.fillStyle = '#1E293B'
       ctx.fillText(formatMoney(expenseTotal), x, y + 9, maxWidth)
       ctx.restore()
     },

@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#205E46">
+    <meta name="theme-color" content="#5145F5">
     <link rel="manifest" href="%BASE_URL%manifest.json">
-    <link rel="icon" type="image/png" sizes="192x192" href="%BASE_URL%icons/myfinance-192.png">
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -21,11 +21,20 @@
         <div class="period" role="group" aria-label="Periode dashboard">
           <select id="month" aria-label="Bulan"></select>
           <select id="year" aria-label="Tahun"></select>
+          <button id="current-period" type="button">Bulan ini</button>
         </div>
       </div>
     </header>
 
     <main class="container dashboard">
+      <section class="finance-banner" aria-labelledby="finance-banner-title">
+        <div class="finance-banner-copy">
+          <h2 id="finance-banner-title">Kelola Keuanganmu Lebih Mudah!</h2>
+          <p>Catat pengeluaran, pantau pemasukan, dan kendalikan keuanganmu.</p>
+        </div>
+        <img class="finance-banner-image" src="%BASE_URL%finance-banner.jpg" alt="">
+      </section>
+
       <div class="intro">
         <h1>Dashboard</h1>
         <p>Pantau pemasukan, pengeluaran, dan saldo keuangan Anda.</p>
@@ -39,6 +48,7 @@
           <span class="metric-icon" aria-hidden="true"><span class="wallet"></span></span>
           <h2>Total saldo</h2>
           <strong id="balance"></strong>
+          <button id="toggle-balance" type="button" class="balance-toggle" aria-label="Sembunyikan saldo" aria-controls="balance"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span class="eye-slash" aria-hidden="true"></span></button>
         </article>
         <article class="card">
           <span class="metric-icon income-icon" aria-hidden="true">↙</span>
@@ -50,6 +60,28 @@
           <h2>Pengeluaran</h2>
           <strong id="expense"></strong>
         </article>
+      </section>
+
+      <section class="card insights" aria-labelledby="insights-title">
+        <h2 id="insights-title">Ringkasan Keuangan</h2>
+        <div>
+          <div class="insights-row">
+            <span id="expense-progress-label">Pengeluaran terhadap pemasukan</span>
+            <strong class="ratio-value" id="expense-ratio"></strong>
+          </div>
+          <progress id="expense-progress" max="100" value="0" aria-labelledby="expense-progress-label"></progress>
+          <p class="muted" id="expense-ratio-note"></p>
+        </div>
+        <div class="top-expense">
+          <h3>Kategori pengeluaran terbesar</h3>
+          <div class="insights-row">
+            <span class="transaction-identity">
+              <span id="top-expense-icon" hidden></span>
+              <span id="top-expense-category"></span>
+            </span>
+            <strong id="top-expense-amount"></strong>
+          </div>
+        </div>
       </section>
 
       <section class="charts" aria-label="Grafik keuangan">
@@ -89,7 +121,13 @@
             <path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 3v7m4-7v7"/>
           </svg>
         </template>
-        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="history-title">
+        <div id="empty-history" class="empty-history" hidden>
+          <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7l12-3 M20 11h-5a2 2 0 0 0 0 4h5"/></svg></div>
+          <h3>Belum ada transaksi</h3>
+          <p>Mulai perjalanan keuanganmu dengan mencatat transaksi pertama.</p>
+          <button type="button" id="add-first" class="primary">Buat transaksi pertama</button>
+        </div>
+        <div class="table-scroll" id="history-table" tabindex="0" role="region" aria-labelledby="history-title">
           <table role="table">
             <thead role="rowgroup">
               <tr role="row"><th role="columnheader" scope="col">Tanggal</th><th role="columnheader" scope="col">Nama transaksi</th><th role="columnheader" scope="col">Kategori</th><th role="columnheader" scope="col" class="amount">Nominal</th><th role="columnheader" scope="col">Aksi</th></tr>
@@ -99,6 +137,7 @@
         </div>
       </section>
     </main>
+    <button id="add-mobile" type="button" class="primary fab" aria-label="Tambah transaksi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 
     <dialog id="transaction-dialog" aria-labelledby="dialog-title">
       <form id="transaction-form" method="dialog" novalidate>
@@ -107,17 +146,35 @@
           <button class="icon-button" type="button" id="close-dialog" aria-label="Tutup modal">×</button>
         </div>
         <div class="form-fields">
-          <label class="full-width">Nama transaksi<input name="transactionName" required autofocus placeholder="Contoh: Belanja bulanan"></label>
-          <label>Jenis transaksi
-            <select name="type" required>
-              <option value="">Pilih jenis transaksi</option>
-              <option value="expense">Pengeluaran</option>
-              <option value="income">Pemasukan</option>
-            </select>
-          </label>
-          <label>Kategori<select name="category" required></select></label>
-          <label>Nominal (Rp)<input name="amount" type="number" min="1" step="1" required placeholder="0"></label>
-          <label>Tanggal<input name="date" type="date" min="0001-01-01" max="9999-12-31" required></label>
+          <div class="full-width">
+            <label>Nama transaksi<input name="transactionName" required autofocus placeholder="Contoh: Belanja bulanan"></label>
+            <p id="error-transactionName" class="field-error" aria-live="polite" hidden></p>
+          </div>
+          <fieldset class="full-width type-field">
+            <legend>Jenis transaksi</legend>
+            <div class="type-options">
+              <label><input type="radio" name="type" value="income" required><span>Pemasukan</span></label>
+              <label><input type="radio" name="type" value="expense" required checked><span>Pengeluaran</span></label>
+            </div>
+            <p id="error-type" class="field-error" aria-live="polite" hidden></p>
+          </fieldset>
+          <div>
+            <label>Kategori<select name="category" required></select></label>
+            <p id="error-category" class="field-error" aria-live="polite" hidden></p>
+          </div>
+          <div>
+            <label>Tanggal<input name="date" type="date" min="0001-01-01" max="9999-12-31" required></label>
+            <p id="error-date" class="field-error" aria-live="polite" hidden></p>
+          </div>
+          <div class="full-width">
+            <label>Nominal (Rp)<input name="amount" type="text" inputmode="numeric" autocomplete="off" required placeholder="0"></label>
+            <p id="error-amount" class="field-error" aria-live="polite" hidden></p>
+          </div>
+          <div class="quick-amounts full-width" role="group" aria-label="Pilihan nominal cepat">
+            <button type="button" value="10000">Rp10.000</button>
+            <button type="button" value="50000">Rp50.000</button>
+            <button type="button" value="100000">Rp100.000</button>
+          </div>
         </div>
         <p class="muted" id="transaction-validation" aria-live="polite"></p>
         <div class="dialog-actions">
@@ -126,6 +183,22 @@
         </div>
       </form>
     </dialog>
+    <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
+      <form method="dialog">
+        <h2 id="delete-title">Hapus transaksi?</h2>
+        <p id="delete-description">Transaksi <strong id="delete-name"></strong> akan dihapus.</p>
+        <div class="dialog-actions">
+          <button value="cancel" autofocus>Batal</button>
+          <button class="danger" value="delete">Hapus</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" hidden>
+      <span id="toast-icon" class="toast-icon" aria-hidden="true"></span>
+      <p id="toast-message" role="status"></p>
+      <button type="button" id="close-toast" aria-label="Tutup notifikasi">×</button>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
