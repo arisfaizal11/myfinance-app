@@ -75,12 +75,30 @@ h2 { font-size: 17px; font-weight: 600; }
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: center;
   gap: clamp(10px, 3vw, 36px);
+  isolation: isolate;
+  min-height: 200px;
   margin-bottom: 18px;
   padding: 14px clamp(14px, 3vw, 32px);
   border-radius: 16px;
   background: linear-gradient(105deg, #EDE9FE, #DBEAFE);
 }
-.finance-banner-copy { min-width: 0; }
+.finance-banner::before {
+  content: '';
+  grid-area: 1 / 2;
+  justify-self: end;
+  width: min(100%, 285px);
+  height: 100%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 67% 51%, rgb(81 69 245 / 9%) 0 30%, transparent 31%),
+    radial-gradient(circle at 22% 24%, rgb(152 69 229 / 13%) 0 6%, transparent 7%),
+    radial-gradient(circle at 91% 79%, rgb(33 101 216 / 11%) 0 8%, transparent 9%);
+}
+.finance-banner-copy {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .finance-banner h2 {
   color: #292367;
   font-size: clamp(20px, 3vw, 34px);
@@ -89,12 +107,14 @@ h2 { font-size: 17px; font-weight: 600; }
 }
 .finance-banner p { margin-top: 6px; color: var(--muted); }
 .finance-banner-image {
+  grid-area: 1 / 2;
   display: block;
   justify-self: end;
   width: 100%;
-  height: clamp(110px, 17vw, 184px);
+  height: clamp(152px, 17vw, 184px);
   object-fit: contain;
   object-position: right center;
+  mix-blend-mode: multiply;
 }
 .intro { margin-bottom: 15px; }
 .intro p { margin-top: 7px; }
@@ -271,11 +291,16 @@ dialog .muted { margin-top: 12px; }
   .form-fields input, .form-fields select { max-width: 100%; font-size: 16px; }
 }
 
+@media (max-width: 768px) {
+  .finance-banner { min-height: 150px; }
+  .finance-banner-image { height: 118px; }
+}
+
 @media (max-width: 520px) {
   .finance-banner { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   .finance-banner h2 { font-size: clamp(16px, 4.6vw, 23px); }
   .finance-banner p { font-size: 12px; }
-  .finance-banner-image { height: 100px; }
+  .finance-banner-image { height: 106px; }
 }
 
 @media (max-width: 360px) {
